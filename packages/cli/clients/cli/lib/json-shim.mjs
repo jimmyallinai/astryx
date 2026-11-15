@@ -62,6 +62,7 @@ import {
   helpBase,
   optionAvailable,
   servedHelpDescription,
+  servedHelpOptionDescription,
 } from './base-gate.mjs';
 import {commandPath} from './command-path.mjs';
 
@@ -102,7 +103,7 @@ export function buildHelpEnvelope(cmd) {
   /** @type {Array<{flags: string, description: string, defaultValue?: unknown, choices?: string[]}>} */
   const options = cmd.options.filter(o => optionAvailable(cmd, o, base)).map(o => {
     /** @type {any} */
-    const opt = {flags: o.flags, description: o.description || ''};
+    const opt = {flags: o.flags, description: servedHelpOptionDescription(cmd, o) || ''};
     if (o.defaultValue !== undefined) opt.defaultValue = o.defaultValue;
     if (Array.isArray(o.argChoices) && o.argChoices.length)
       opt.choices = o.argChoices;

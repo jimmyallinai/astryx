@@ -554,6 +554,9 @@ describe('a project whose only base is not Core', () => {
         .find(c => c.name === 'template').options;
       expect(manifestOptions.find(o => o.flag.includes('--skeleton')).available).toBe(false);
       expect(manifestOptions.find(o => o.flag.includes('--list')).available).toBe(true);
+      const rootText = astryx(['--help'], dir).stdout;
+      expect(rootText).toContain('--detail <level>');
+      expect(rootText).not.toContain('theme build reports');
       const rootJson = astryx(['--json', 'help'], dir).json();
       expect(JSON.stringify(rootJson.data)).not.toContain('experimental theme editor');
       const experimentalJson = astryx(['experimental', '--help', '--json'], dir).json();

@@ -134,9 +134,50 @@ export function describeCommand(cmd, parts) {
  * @returns {string}
  */
 export function servedDescription(cmd, served) {
-  const description = cmd.description();
+  return servedParts(cmd, cmd.description(), served);
+}
+
+/**
+ * Set an option's description from parts, as {@link describeCommand} does
+ * for a command; help reads them through {@link servedOptionDescription}.
+ * @param {import('commander').Option} option
+ * @param {Array<string | HelpPointer>} parts
+ * @returns {import('commander').Option} the option
+ */
+export function describeOption(option, parts) {
+  const text = parts
+    .map(part => (typeof part === 'string' ? part : part.text))
+    .join('');
+  option.description = text;
+  Object.defineProperty(option, DESCRIPTION_PARTS, {
+    value: {parts, text},
+    configurable: true,
+  });
+  return option;
+}
+
+/**
+ * An option's description with each pointer left out unless `served` holds
+ * for every command it names.
+ * @param {import('commander').Option} option
+ * @param {(command: string) => boolean} served
+ * @returns {string}
+ */
+export function servedOptionDescription(option, served) {
+  return servedParts(option, option.description ?? '', served);
+}
+
+/**
+ * The text of `holder`'s recorded parts that `served` keeps. A description
+ * set outside the parts is returned whole.
+ * @param {object} holder a command or an option
+ * @param {string} description its current description
+ * @param {(command: string) => boolean} served
+ * @returns {string}
+ */
+function servedParts(holder, description, served) {
   /** @type {{parts: Array<string | HelpPointer>, text: string} | undefined} */
-  const recorded = /** @type {any} */ (cmd)[DESCRIPTION_PARTS];
+  const recorded = /** @type {any} */ (holder)[DESCRIPTION_PARTS];
   if (recorded == null || recorded.text !== description) return description;
   return recorded.parts
     .filter(part => typeof part === 'string' || part.commands.every(served))

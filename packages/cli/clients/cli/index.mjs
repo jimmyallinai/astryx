@@ -30,7 +30,11 @@ import {cliError, themeGroupUnknownSubcommand} from './lib/cli-error.mjs';
 import {section, text, records} from './formatters/index.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
 import {installJsonShim} from './lib/json-shim.mjs';
-import {describeCommand, markReportsResult} from './lib/define-command.mjs';
+import {
+  describeCommand,
+  describeOption,
+  markReportsResult,
+} from './lib/define-command.mjs';
 // The light modules, not agent-docs.mjs: that one loads discovery and the
 // project config, which every run would pay for at startup.
 import {
@@ -681,10 +685,15 @@ export async function createProgram({argv} = {}) {
       ).choices(['en', 'zh', 'dense']),
     )
     .addOption(
-      new Option(
-        '--detail <level>',
-        'Detail level for component, hook, and docs tree reads (e.g. docs cli/commands/build), and for theme build reports. Lists default to brief; theme build prints one line per built theme unless full, which adds the install example and font recipe',
-      )
+      describeOption(new Option('--detail <level>'), [
+        'Detail level for component, hook, and docs tree reads (e.g. docs cli/commands/build)',
+        {commands: ['theme build'], text: ', and for theme build reports'},
+        '. Lists default to brief',
+        {
+          commands: ['theme build'],
+          text: '; theme build prints one line per built theme unless full, which adds the install example and font recipe',
+        },
+      ])
         .choices(['full', 'compact', 'brief'])
         .default('full'),
     )

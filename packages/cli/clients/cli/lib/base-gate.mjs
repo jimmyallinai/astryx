@@ -26,6 +26,7 @@ import {isOutsideProject} from '../../../foundation/env/project-scope.mjs';
 import {
   commandDocsOf,
   servedDescription,
+  servedOptionDescription,
   setHelpExampleFilter,
 } from './define-command.mjs';
 import {commandPath} from './command-path.mjs';
@@ -95,12 +96,39 @@ export function optionAvailable(cmd, option, base) {
  * @returns {string}
  */
 export function servedHelpDescription(cmd) {
+  return servedText(cmd, served => servedDescription(cmd, served), cmd.description());
+}
+
+/**
+ * An option's description as help prints it: a pointer to a command the
+ * run's base does not serve is left out.
+ * @param {Command} cmd the command that holds the option
+ * @param {import('commander').Option} option
+ * @returns {string}
+ */
+export function servedHelpOptionDescription(cmd, option) {
+  return servedText(
+    cmd,
+    served => servedOptionDescription(option, served),
+    option.description ?? '',
+  );
+}
+
+/**
+ * Text with the parts that name a command the run's base does not serve left
+ * out; the whole text on Core.
+ * @param {Command} cmd the command the text belongs to
+ * @param {(served: (path: string) => boolean) => string} read
+ * @param {string} whole
+ * @returns {string}
+ */
+function servedText(cmd, read, whole) {
   const base = helpBase();
-  if (base == null || base.core) return cmd.description();
+  if (base == null || base.core) return whole;
   /** @type {Command} */
   let root = cmd;
   while (root.parent) root = root.parent;
-  return servedDescription(cmd, path => exampleAvailable(root, path, base));
+  return read(path => exampleAvailable(root, path, base));
 }
 
 /**
@@ -124,7 +152,15 @@ export function baseHelpSettings() {
     visibleOptions(cmd) {
       const visible = Help.prototype.visibleOptions.call(this, cmd);
       const base = helpBase();
-      return visible.filter(option => optionAvailable(cmd, option, base));
+      return visible
+        .filter(option => optionAvailable(cmd, option, base))
+        .map(option => {
+          const shown = servedHelpOptionDescription(cmd, option);
+          // Help reads the description, choices, and default from the option.
+          return shown === option.description
+            ? option
+            : Object.assign(Object.create(option), {description: shown});
+        });
     },
   };
 }
