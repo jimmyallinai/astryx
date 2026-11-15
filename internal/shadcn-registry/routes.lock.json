@@ -5637,6 +5637,11 @@
       "aliases": []
     },
     {
+      "name": "template-report",
+      "path": "templates/report",
+      "aliases": []
+    },
+    {
       "name": "template-settings",
       "path": "templates/settings",
       "aliases": []
