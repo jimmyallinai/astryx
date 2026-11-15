@@ -65,30 +65,52 @@ export interface TruncationTooltipInterest {
  */
 export function useTruncationTooltipInterest(
   isEnabled: boolean,
+  // For text that measures on interest: measures now and returns whether the
+  // text is truncated, so the interaction that measures it can mount the
+  // tooltip.
+  measure?: () => boolean,
 ): TruncationTooltipInterest {
   const [isWanted, setIsWanted] = useState(false);
   const [tooltip, setTooltip] = useState<TooltipComponent | null>(
     () => tooltipModule.loaded()?.Tooltip ?? null,
   );
   // Syncs with the module loader: truncated text loads the Tooltip module, so
-  // the first interaction mounts the tooltip at once.
+  // the first interaction mounts the tooltip at once. Text that measures on
+  // interest has measured nothing yet, so it starts the load after the page's
+  // next paint (a frame, then a task): the page shows first, and the first
+  // hover usually finds the module loaded.
   useEffect(() => {
-    if (!isEnabled || tooltip != null) {
+    if ((!isEnabled && measure == null) || tooltip != null) {
       return;
     }
     let isCurrent = true;
-    tooltipModule.load().then(
-      loaded => {
-        if (isCurrent) {
-          setTooltip(() => loaded.Tooltip);
-        }
-      },
-      () => {},
-    );
+    const load = () => {
+      tooltipModule.load().then(
+        loaded => {
+          if (isCurrent) {
+            setTooltip(() => loaded.Tooltip);
+          }
+        },
+        () => {},
+      );
+    };
+    let frame: number | undefined;
+    let task: ReturnType<typeof setTimeout> | undefined;
+    if (isEnabled) {
+      load();
+    } else {
+      frame = requestAnimationFrame(() => {
+        task = setTimeout(load, 0);
+      });
+    }
     return () => {
       isCurrent = false;
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+      }
+      clearTimeout(task);
     };
-  }, [isEnabled, tooltip]);
+  }, [isEnabled, measure, tooltip]);
   const interestRef = useRef<TooltipPresentInterestState>({
     interest: null,
     tapEvent: null,
@@ -98,14 +120,15 @@ export function useTruncationTooltipInterest(
   const want = useCallback(
     (interest: 'hover' | 'tap' | 'focus', tapEvent: Event | null = null) => {
       const state = interestRef.current;
-      if (!isEnabled || state.isRead) {
+      const isTruncated = measure != null ? measure() : isEnabled;
+      if (!isTruncated || state.isRead) {
         return;
       }
       state.interest = interest;
       state.tapEvent = tapEvent;
       setIsWanted(true);
     },
-    [isEnabled],
+    [isEnabled, measure],
   );
   const forget = useCallback((interest: 'hover' | 'focus') => {
     const state = interestRef.current;
@@ -124,7 +147,8 @@ export function useTruncationTooltipInterest(
   const onPointerLeave = useCallback(() => forget('hover'), [forget]);
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
-      if (!isEnabled || interestRef.current.isRead) {
+      const isTruncated = measure != null ? measure() : isEnabled;
+      if (!isTruncated || interestRef.current.isRead) {
         tapRecognizer.forget();
         return;
       }
@@ -139,7 +163,7 @@ export function useTruncationTooltipInterest(
         forget('hover');
       }
     },
-    [isEnabled, tapRecognizer, want, forget],
+    [isEnabled, measure, tapRecognizer, want, forget],
   );
   const onFocus = useCallback(
     (event: FocusEvent<HTMLElement>) => {

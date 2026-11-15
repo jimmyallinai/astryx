@@ -10,7 +10,7 @@
  */
 
 import {describe, it, expect, vi} from 'vitest';
-import {act, render, screen} from '@testing-library/react';
+import {act, render, screen, waitFor} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTable} from './BaseTable';
 import {Table} from './Table';
@@ -30,6 +30,15 @@ import {
   DEFAULT_MIN_COLUMN_WIDTH,
 } from './columnUtils';
 import type {TablePlugin, TableColumn, ProportionalWidth} from './types';
+import {Text} from '../Text/Text';
+
+// Counts imports of the Tooltip module; a fresh module registry imports it
+// again.
+const tooltipModuleLoads = vi.hoisted(() => ({count: 0}));
+vi.mock('../Tooltip/Tooltip', async importOriginal => {
+  tooltipModuleLoads.count += 1;
+  return importOriginal();
+});
 
 // =============================================================================
 // Test Data
@@ -1409,6 +1418,53 @@ describe('Table', () => {
     const textEl = cells[0].querySelector('span');
     expect(textEl).toBeTruthy();
     expect(textEl).toHaveTextContent('Alice');
+  });
+
+  it('measures no default cell when it mounts, and marks the cell text with no extra attribute', () => {
+    const proto = window.HTMLElement.prototype;
+    const original = Object.getOwnPropertyDescriptor(proto, 'scrollWidth');
+    let reads = 0;
+    Object.defineProperty(proto, 'scrollWidth', {
+      configurable: true,
+      get() {
+        reads += 1;
+        return 0;
+      },
+    });
+    try {
+      render(<Table data={users} columns={columns} textOverflow="truncate" />);
+    } finally {
+      if (original) {
+        Object.defineProperty(proto, 'scrollWidth', original);
+      }
+    }
+    // Each cell measures on its first hover, tap or focus instead.
+    expect(reads).toBe(0);
+    const cellText = screen.getAllByRole('cell')[0].querySelector('span')!;
+    const {container} = render(
+      <Text type="body" maxLines={1}>
+        Alice
+      </Text>,
+    );
+    const plainText = container.querySelector('span')!;
+    const names = (element: Element) =>
+      [...element.attributes].map(attribute => attribute.name).sort();
+    expect(names(cellText)).toEqual(names(plainText));
+  });
+
+  it('loads the Tooltip module after a table of default cells paints, with no interaction', async () => {
+    vi.resetModules();
+    const loads = tooltipModuleLoads;
+    loads.count = 0;
+    const {Table: FreshTable} = await import('./Table');
+    render(
+      <FreshTable data={users} columns={columns} textOverflow="truncate" />,
+    );
+    // The load waits for the next paint, so the commit starts none.
+    expect(loads.count).toBe(0);
+    await waitFor(() => {
+      expect(loads.count).toBe(1);
+    });
   });
 
   it('does not wrap renderCell content in Text when truncating', () => {
