@@ -44,6 +44,7 @@ import {
   withSourceTitle,
 } from './docs-section-key.mjs';
 import {currentNonCoreBase} from '../bases/state.mjs';
+import {topicLevel} from '../doc-compiler/generated-levels.mjs';
 
 export {withSourceTitle};
 
@@ -149,13 +150,14 @@ export function builtinTopicsForCore() {
 }
 
 /**
- * The name an integration doc declares, and whether it is placed (has
- * `placement`, so it is no topic or root namespace), as docs discovery reads
- * the doc; null when the doc does not load or parse, or names nothing. A doc
- * of exported literals is read as data ({@link readDocAsData}).
+ * The name an integration doc declares, whether it is placed (has
+ * `placement`, so it is no topic or root namespace), and the generated level
+ * its category puts a topic in, as docs discovery reads the doc; null when
+ * the doc does not load or parse, or names nothing. A doc of exported
+ * literals is read as data ({@link readDocAsData}).
  *
  * @param {string} file an integration doc file
- * @returns {Promise<{name: string, placed: boolean} | null>}
+ * @returns {Promise<{name: string, placed: boolean, level: string} | null>}
  */
 export async function integrationDocDeclaration(file) {
   let doc;
@@ -167,7 +169,11 @@ export async function integrationDocDeclaration(file) {
     return null;
   }
   if (typeof doc?.name !== 'string') return null;
-  return {name: doc.name, placed: doc.placement != null};
+  return {
+    name: doc.name,
+    placed: doc.placement != null,
+    level: topicLevel(doc.category),
+  };
 }
 
 /**

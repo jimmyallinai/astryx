@@ -925,8 +925,43 @@ describe('suggestions name only what the base serves', () => {
       };
       expect(said(['ai-chat'])).not.toContain('template ai-chat');
       expect(said(['hook', 'tokens'])).not.toContain('docs tokens');
-      expect(said(['theme', '--build', 'x.ts'])).not.toContain('theme build');
+      const strayTheme = astryx(['--json', 'theme', '--build', 'x.ts'], dir).json();
+      const listed = /takes (.*)$/.exec(strayTheme.error)?.[1] ?? '';
+      expect(listed).toContain('list');
+      expect(listed).not.toMatch(/\bbuild\b/);
+      expect(JSON.stringify(strayTheme.suggestions ?? [])).not.toContain('theme build');
+      const strayTemplate = astryx(['--json', 'template', '--skeletn'], dir).json();
+      expect(strayTemplate.error).not.toContain('--skeleton');
+      expect(strayTemplate.error).not.toContain('--cdn');
       expect(said(['skeleton'])).not.toContain('--skeleton');
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps a level an integration topic fills',
+    () => {
+      const dir = project({
+        '@acme/native-ui': {
+          manifest: "export default {base: {}, docs: './docs'};\n",
+          files: {
+            'docs/native-guide.doc.mjs': `export default {
+  type: 'generic',
+  name: 'native-guide',
+  title: 'Native guide',
+  category: 'guide',
+  description: 'How to use the native library.',
+  sections: [{id: 'intro', title: 'Intro', content: [{type: 'prose', text: 'Start here.'}]}],
+};
+`,
+          },
+        },
+      });
+      const filled = JSON.stringify(astryx(['--json', 'guides'], dir).json());
+      expect(filled).toContain('docs guides');
+      const empty = project({'@acme/native-ui': CONTENT_BASE});
+      const none = JSON.stringify(astryx(['--json', 'guides'], empty).json());
+      expect(none).not.toContain('docs guides');
     },
     SLOW,
   );

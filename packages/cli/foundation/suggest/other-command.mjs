@@ -552,6 +552,13 @@ async function rootDocNames(docsDirs, index, wanted, isWanted) {
   const leftOut = await coreOnlyDocNames();
   /** @param {string} name */
   const served = name => isWanted(name) && !leftOut.has(name);
+  // A level exists while a topic sits in it; an integration's topic keeps
+  // its level on any base.
+  const filled = new Set(
+    index.docs.flat().flatMap(({declared}) =>
+      declared && !declared.placed ? [declared.level] : [],
+    ),
+  );
   const builtin = [
     ...index.topics.filter(served),
     ...index.treeStems.filter(isWanted).flatMap(stem => {
@@ -563,7 +570,9 @@ async function rootDocNames(docsDirs, index, wanted, isWanted) {
       );
       return name && served(name) ? [name] : [];
     }),
-    ...index.levels.filter(served),
+    ...index.levels.filter(
+      level => served(level) || (isWanted(level) && filled.has(level)),
+    ),
   ];
   if (builtin.length > 0) return builtin;
   // A topic or root namespace: a doc without `placement`.
