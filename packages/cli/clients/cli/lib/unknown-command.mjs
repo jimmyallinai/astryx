@@ -16,6 +16,7 @@
 import {levenshteinDistance} from '../../../foundation/text/levenshtein.mjs';
 import {quoteCommandArgument} from '../../../foundation/env/package-manager.mjs';
 import {runParses} from './stray-option.mjs';
+import {commandAvailable, helpBase} from './base-gate.mjs';
 
 /**
  * The part of a Commander option this module reads.
@@ -33,12 +34,19 @@ import {runParses} from './stray-option.mjs';
  */
 
 /**
- * The commands below `cmd` that people and agents see, `help` aside.
+ * The commands below `cmd` that people and agents see, `help` aside: the
+ * run's base serves each one.
  * @param {CommandLike} cmd
  * @returns {CommandLike[]}
  */
 function visible(cmd) {
-  return (cmd.commands ?? []).filter(c => !c._hidden && c.name() !== 'help');
+  const base = helpBase();
+  return (cmd.commands ?? []).filter(
+    c =>
+      !c._hidden &&
+      c.name() !== 'help' &&
+      commandAvailable(/** @type {any} */ (c), base),
+  );
 }
 
 /**
