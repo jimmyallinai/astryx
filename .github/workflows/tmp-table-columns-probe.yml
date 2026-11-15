@@ -1,0 +1,37 @@
+# Temporary: one column-windowing timing run on the release check's runner.
+# Dispatched once by hand; CI & Release disables it afterwards.
+name: tmp-table-columns-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: 4-core-ubuntu
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 8
+        with:
+          persist-credentials: false
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
+        with:
+          install: 'false'
+      - name: Install
+        run: pnpm install --frozen-lockfile && npx playwright install chromium
+      - name: Run the column timing scenario alone
+        env:
+          ASTRYX_TABLE_TIMING_GATE: '1'
+        run: >-
+          pnpm exec playwright test
+          packages/core/src/Table/__tests__/TableVirtualization.release.a11y.chromium.spec.ts
+          --config playwright.config.ts --project chromium --workers=1
+          --grep "column-windowing range-plus-commit"
+      - name: Upload the timings
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: table-columns-probe
+          path: test-results/**/table-column-release.json
+          if-no-files-found: warn
