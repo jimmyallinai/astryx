@@ -152,12 +152,13 @@ export function builtinTopicsForCore() {
 /**
  * The name an integration doc declares, whether it is placed (has
  * `placement`, so it is no topic or root namespace), and the generated level
- * its category puts a topic in, as docs discovery reads the doc; null when
+ * its category puts it in when it is a flat topic (null for a placed doc or
+ * a namespace, which sit in no level), as docs discovery reads the doc; null when
  * the doc does not load or parse, or names nothing. A doc of exported
  * literals is read as data ({@link readDocAsData}).
  *
  * @param {string} file an integration doc file
- * @returns {Promise<{name: string, placed: boolean, level: string} | null>}
+ * @returns {Promise<{name: string, placed: boolean, level: string | null} | null>}
  */
 export async function integrationDocDeclaration(file) {
   let doc;
@@ -169,10 +170,11 @@ export async function integrationDocDeclaration(file) {
     return null;
   }
   if (typeof doc?.name !== 'string') return null;
+  const placed = doc.placement != null;
   return {
     name: doc.name,
-    placed: doc.placement != null,
-    level: topicLevel(doc.category),
+    placed,
+    level: placed || doc.type === 'namespace' ? null : topicLevel(doc.category),
   };
 }
 

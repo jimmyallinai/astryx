@@ -622,11 +622,19 @@ export class Project {
     // list them.
     // A package that failed to load is no base, but `--base` naming it says
     // why: the ledger keeps its load error.
-    const failedToLoad = [...resolution.ledger.values()].flatMap(entry =>
-      entry.outcome === 'load-failed' && entry.error != null
-        ? [{name: entry.candidate.spec ?? entry.label, error: entry.error}]
-        : [],
-    );
+    // Each is named both as the project reached it and by its own package
+    // name, which differ for an npm alias.
+    const failedToLoad = [...resolution.ledger.values()].flatMap(entry => {
+      if (entry.outcome !== 'load-failed' || entry.error == null) return [];
+      const error = entry.error;
+      const names = new Set([
+        entry.candidate.spec ?? entry.label,
+        readPackageJson(entry.key)?.name,
+      ]);
+      return [...names].flatMap(name =>
+        typeof name === 'string' ? [{name, error}] : [],
+      );
+    });
     recordBaseCandidates(cwd, loadedIntegrations, failedToLoad);
     const base = resolveBase({
       cwd,

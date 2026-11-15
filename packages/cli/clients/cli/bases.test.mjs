@@ -7,6 +7,7 @@
  * component library that is not Core.
  */
 
+import {integrationDocDeclaration} from '../../foundation/discovery/docs-discovery.mjs';
 import {spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -669,6 +670,15 @@ describe('a project whose only base is not Core', () => {
       expect(r.status).toBe(1);
       expect(r.json().code).toBe('ERR_BASE_NOT_FOUND');
       expect(r.json().error).toContain('its integration manifest does not load');
+      // Installed under an npm alias: --base names the package's own name.
+      const aliased = project({native: {manifest: 'export default {base: {}, oops'}});
+      const pkgFile = path.join(aliased, 'node_modules', 'native', 'package.json');
+      fs.writeFileSync(
+        pkgFile,
+        JSON.stringify({...JSON.parse(fs.readFileSync(pkgFile, 'utf8')), name: '@acme/native-ui'}),
+      );
+      const viaAlias = astryx(['--json', '--base', '@acme/native-ui', 'blog'], aliased);
+      expect(viaAlias.json().error).toContain('its integration manifest does not load');
     },
     SLOW,
   );
@@ -962,6 +972,24 @@ describe('suggestions name only what the base serves', () => {
       const empty = project({'@acme/native-ui': CONTENT_BASE});
       const none = JSON.stringify(astryx(['--json', 'guides'], empty).json());
       expect(none).not.toContain('docs guides');
+      // A namespace, like a placed doc, sits in no level.
+      const nsFile = path.join(empty, 'native.doc.mjs');
+      fs.writeFileSync(
+        nsFile,
+        "export const docs = {type: 'namespace', name: 'native', title: 'Native', summary: 'The native library.', slots: {guides: {title: 'Guides', accepts: {kinds: ['generic']}}}, blocks: []};\n",
+      );
+      const topicFile = path.join(empty, 'native-guide.doc.mjs');
+      fs.writeFileSync(
+        topicFile,
+        "export const docs = {type: 'generic', name: 'native-guide', title: 'Native guide', category: 'guide', description: 'How.', sections: [{id: 'intro', title: 'Intro', content: [{type: 'prose', text: 'Start here.'}]}]};\n",
+      );
+      return Promise.all([
+        integrationDocDeclaration(nsFile),
+        integrationDocDeclaration(topicFile),
+      ]).then(([ns, topic]) => {
+        expect(ns?.level).toBeNull();
+        expect(topic?.level).toBe('guides');
+      });
     },
     SLOW,
   );

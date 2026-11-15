@@ -556,7 +556,7 @@ async function rootDocNames(docsDirs, index, wanted, isWanted) {
   // its level on any base.
   const filled = new Set(
     index.docs.flat().flatMap(({declared}) =>
-      declared && !declared.placed ? [declared.level] : [],
+      declared?.level ? [declared.level] : [],
     ),
   );
   const builtin = [
