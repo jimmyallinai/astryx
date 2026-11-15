@@ -16,7 +16,7 @@
 import {levenshteinDistance} from '../../../foundation/text/levenshtein.mjs';
 import {quoteCommandArgument} from '../../../foundation/env/package-manager.mjs';
 import {runParses} from './stray-option.mjs';
-import {commandAvailable, helpBase} from './base-gate.mjs';
+import {commandAvailable, helpBase, optionAvailable} from './base-gate.mjs';
 
 /**
  * The part of a Commander option this module reads.
@@ -46,6 +46,23 @@ function visible(cmd) {
       !c._hidden &&
       c.name() !== 'help' &&
       commandAvailable(/** @type {any} */ (c), base),
+  );
+}
+
+/**
+ * Whether `cmd` offers the long option `long` to people and agents: listed,
+ * and served by the run's base.
+ * @param {CommandLike} cmd
+ * @param {string} long
+ * @returns {boolean}
+ */
+function offers(cmd, long) {
+  const base = helpBase();
+  return (cmd.options ?? []).some(
+    o =>
+      o.long === long &&
+      !o.hidden &&
+      optionAvailable(/** @type {any} */ (cmd), /** @type {any} */ (o), base),
   );
 }
 
@@ -211,9 +228,7 @@ async function pointed({word, before, after: rest}, program, findEntry) {
   }
 
   const option = `--${word.toLowerCase()}`;
-  const taking = top.filter(c =>
-    (c.options ?? []).some(o => o.long === option && !o.hidden),
-  );
+  const taking = top.filter(c => offers(c, option));
   if (taking.length > 0) {
     const [object, ...after] = rest;
     const meant =
@@ -256,7 +271,7 @@ async function pointed({word, before, after: rest}, program, findEntry) {
   const plural = rest.length === 0 && spellings(word).length > 1;
   /** @param {{words: string[], cmd: CommandLike}} c */
   const listing = c =>
-    plural && (c.cmd.options ?? []).some(o => o.long === '--list')
+    plural && offers(c.cmd, '--list')
       ? ['--list']
       : [];
   // A command that needs words the run did not give is named by its help

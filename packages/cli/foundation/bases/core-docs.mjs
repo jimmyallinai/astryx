@@ -11,11 +11,12 @@
 import {builtinTopicsForCore} from '../discovery/docs-discovery.mjs';
 import {loadTreeInputs} from '../doc-compiler/tree.mjs';
 import {currentNonCoreBase} from './state.mjs';
+import {TOPIC_LEVELS} from '../doc-compiler/generated-levels.mjs';
 
 /**
  * The names of the docs a run on Core reads and this run leaves out: every
- * built-in topic and every tree doc outside the CLI's own roots. Empty in a
- * run on Core.
+ * built-in topic, the levels that hold them, and every tree doc outside the
+ * CLI's own roots. Empty in a run on Core.
  * @returns {Promise<Set<string>>}
  */
 export async function coreOnlyDocNames() {
@@ -29,6 +30,7 @@ export async function coreOnlyDocNames() {
   return new Set(
     [
       ...Object.keys(builtinTopicsForCore()),
+      ...Object.values(TOPIC_LEVELS).map(level => level.route),
       ...all.namespaces.map(ns => ns.doc.name),
       ...all.docs.map(doc => doc.name),
     ].filter(name => !keptNames.has(name)),

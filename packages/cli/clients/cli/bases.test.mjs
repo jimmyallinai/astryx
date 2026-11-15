@@ -913,6 +913,25 @@ describe('JSON help, suggestions, and codemods on a non-Core base', () => {
   );
 });
 
+describe('suggestions name only what the base serves', () => {
+  it(
+    'points no miss at a Core template, topic, subcommand, or option',
+    () => {
+      const dir = project({'@acme/native-ui': CONTENT_BASE});
+      /** @param {string[]} args */
+      const said = args => {
+        const r = astryx(['--json', ...args], dir);
+        return JSON.stringify(r.json());
+      };
+      expect(said(['ai-chat'])).not.toContain('template ai-chat');
+      expect(said(['hook', 'tokens'])).not.toContain('docs tokens');
+      expect(said(['theme', '--build', 'x.ts'])).not.toContain('theme build');
+      expect(said(['skeleton'])).not.toContain('--skeleton');
+    },
+    SLOW,
+  );
+});
+
 describe('help reads the base --base names, and a bare group help', () => {
   it(
     'names only what the named base serves, with its command',

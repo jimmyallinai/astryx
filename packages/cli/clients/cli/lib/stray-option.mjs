@@ -16,6 +16,7 @@ import {
   formatCliCommand,
   quoteCommandArgument,
 } from '../../../foundation/env/package-manager.mjs';
+import {commandAvailable, helpBase, optionAvailable} from './base-gate.mjs';
 
 /**
  * The part of a Commander option this module reads.
@@ -59,8 +60,13 @@ function optionsInReach(cmd, keep) {
   ) {
     // Commander keeps the help option apart from the others.
     const help = /** @type {any} */ (node)._getHelpOption?.();
+    const base = helpBase();
+    const served = /** @param {OptionLike} o */ o =>
+      optionAvailable(/** @type {any} */ (node), /** @type {any} */ (o), base);
     options.push(
-      ...[...(node.options ?? []), ...(help ? [help] : [])].filter(keep),
+      ...[...(node.options ?? []), ...(help ? [help] : [])].filter(
+        o => keep(o) && served(o),
+      ),
     );
   }
   return options;
@@ -236,8 +242,12 @@ function runAsMeant(cmd, path, stray, message, words, offered) {
       : null;
   const name = stray.replace(/^--?/, '').split('=')[0].toLowerCase();
   const similar = /\(Did you mean (--[\w-]+)\?\)/.exec(message)?.[1] ?? null;
+  const base = helpBase();
   const subcommands = (cmd.commands ?? []).filter(
-    c => !c._hidden && c.name() !== 'help',
+    c =>
+      !c._hidden &&
+      c.name() !== 'help' &&
+      commandAvailable(/** @type {any} */ (c), base),
   );
   const found = meant({name, value, attached}, offered, subcommands, similar);
   if (!found) return null;
