@@ -45,6 +45,29 @@ const DISABLED_WRAPPER_CLASS = stylex
   .className!.split(' ')
   .pop()!;
 
+// The StyleX runtime injects each generated rule into jsdom's sheets, so a
+// test can read the rules behind an element's classes. Used to check the
+// counter's CSS anchor positioning, which jsdom cannot lay out.
+function generatedRulesFor(el: HTMLElement): string[] {
+  const classes = new Set(el.className.split(' ').filter(Boolean));
+  const rules: string[] = [];
+  for (const sheet of [...document.styleSheets]) {
+    let cssRules: CSSRuleList;
+    try {
+      cssRules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of [...cssRules]) {
+      const match = (rule.cssText ?? '').match(/^\.([a-zA-Z0-9_-]+)/);
+      if (match && classes.has(match[1])) {
+        rules.push(rule.cssText);
+      }
+    }
+  }
+  return rules;
+}
+
 // FieldStatus announces status messages through the persistent useAnnounce
 // singletons; remove them between tests so role/aria-live queries in this
 // file never match a leftover region.
@@ -891,7 +914,7 @@ describe('TextArea', () => {
       expect(fadedAncestors).toEqual([]);
     });
 
-    it('control sizing sizes the counter anchor, not the input box', () => {
+    it('control styling sizes the input box, not the counter anchor', () => {
       const narrow = stylex.create({narrow: {width: '260px'}}).narrow;
       const narrowClass = stylex.props(narrow).className!.split(' ').pop()!;
       render(
@@ -908,13 +931,45 @@ describe('TextArea', () => {
       const counter = screen.getByText('5/50');
       const anchor = counter.parentElement;
       const box = textarea.parentElement;
-      // The counter is positioned against the anchor, so the caller's
-      // control sizing must size the anchor: sizing only the box would
-      // leave the counter outside a narrowed box.
-      expect(anchor?.className.split(' ')).toContain(narrowClass);
-      expect(box?.className.split(' ')).not.toContain(narrowClass);
-      expect(anchor?.style.marginInlineEnd).toBe('80px');
-      expect(box?.style.marginInlineEnd).toBe('');
+      // Family input-fields FR10: control* reaches the visual control box —
+      // the element that paints the border and background — never the anchor.
+      expect(box?.className.split(' ')).toContain(narrowClass);
+      expect(anchor?.className.split(' ')).not.toContain(narrowClass);
+      expect(box?.style.marginInlineEnd).toBe('80px');
+      expect(anchor?.style.marginInlineEnd).toBe('');
+    });
+
+    it('counter follows a narrowed, taller input box (control width + minHeight)', () => {
+      const narrow = stylex.create({narrow: {width: '260px'}}).narrow;
+      render(
+        <TextArea
+          label="Description"
+          value="Hello"
+          onChange={() => {}}
+          maxLength={50}
+          controlXstyle={narrow}
+          controlStyle={{minHeight: '160px'}}
+        />,
+      );
+      const textarea = screen.getByRole('textbox');
+      const counter = screen.getByText('5/50');
+      const box = textarea.parentElement;
+      const anchor = counter.parentElement;
+      // The caller's sizing lands on the box that paints the border and
+      // background (family:input-fields FR10), not on the anchor wrapper.
+      expect(box?.style.minHeight).toBe('160px');
+      expect(anchor?.style.minHeight).toBe('');
+      // The box names itself as the counter's anchor, and the counter
+      // positions against it with CSS anchor positioning, so the counter
+      // stays inside the box's bottom-right, aligned with the text edge —
+      // instead of sitting against the wider anchor wrapper, or 61px below
+      // a 160px-tall box.
+      const boxCss = generatedRulesFor(box!).join('\n');
+      expect(boxCss).toContain('anchor-name: --textarea-box');
+      const counterCss = generatedRulesFor(counter).join('\n');
+      expect(counterCss).toContain('position-anchor: --textarea-box');
+      expect(counterCss).toContain('anchor(--textarea-box bottom');
+      expect(counterCss).toContain('anchor(--textarea-box end');
     });
 
     it.each(['sm', 'lg'] as const)(
